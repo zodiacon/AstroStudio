@@ -9,6 +9,8 @@
 #include "WheelOptions.h"
 #include "MidpointSettings.h"
 #include "ChartColors.h"
+#include "CommandLine.h"
+#include "ExportJob.h"
 
 CAppModule _Module;
 AppSettings g_Settings;
@@ -59,6 +61,15 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lp
 	MidpointSettings::LoadFromSettings();
 	D2DResources::Get().TextFontFamily(AppSettings::Get().TextFont().lfFaceName);
 	ChartColors::LoadFromSettings();
+
+	// started to export charts (AstroStudio.exe --help): no windows, and nothing is saved to the settings
+	if (auto args = ExportCommand::SplitCommandLine(lpstrCmdLine); CommandLine::IsCommand(args)) {
+		int code = CommandLine::Run(args);
+		_Module.Term();
+		::CoUninitialize();
+		return code;
+	}
+
 	// dark or not as the user last chose, and as the system is until then
 	int dark = AppSettings::Get().DarkMode();
 	if (dark < 0)

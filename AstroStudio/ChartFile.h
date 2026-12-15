@@ -46,6 +46,8 @@ struct AnalysisDocument {
 	std::vector<AnalysisEvent> Events;
 };
 
+class IniDocument;
+
 struct ChartFile abstract final {
 	static constexpr PCWSTR Extension = L"chart";
 	// for the Open and Save dialogs
@@ -69,6 +71,11 @@ struct ChartFile abstract final {
 	static bool LoadFile(PCWSTR path, Loaded& loaded, std::wstring& error);
 	// a plain chart only: a derived chart's file is an error here
 	static bool Load(PCWSTR path, ChartData& chart, std::wstring& error);
+
+	// A plain chart from the four sections [<prefix>Chart], [<prefix>Person], [<prefix>Time] and [<prefix>Location] of an INI document
+	// already read (the command line's export settings hold a chart that way). Without requireVersion [Chart] Version may be left out
+	// - and then [Chart] itself, which has only defaults.
+	static bool ReadSections(IniDocument const& ini, std::wstring const& prefix, ChartData& chart, std::wstring& error, bool requireVersion = true);
 
 	// an analysis (see AnalysisDocument); false with error if it can't be written or read - a file that is not one, or is wrong
 	// somewhere, is refused with the place

@@ -127,6 +127,10 @@ namespace Printing {
 
 	// Shows the Print dialog for the document and prints the pages asked for. False if the user cancelled or nothing was printed.
 	bool Print(HWND owner, Document& document);
+	// Prints every page to a printer without asking, into a file: with a printer that makes files (Microsoft Print to PDF, the
+	// default when printer is empty or null) that is the file. Waits until the printer is done with the document, so the file is
+	// there when it returns. The margins are the ones of Page Setup. False with the reason in error if it couldn't.
+	bool PrintToFile(Document& document, PCWSTR printer, PCWSTR output, std::wstring& error);
 	// shows the pages on the screen, as they would come out of the printer, with a button to print them
 	void Preview(HWND owner, Document& document);
 	// Page Setup: the paper, its orientation and the margins (which are kept between runs)

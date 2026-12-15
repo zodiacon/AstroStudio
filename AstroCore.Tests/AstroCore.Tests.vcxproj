@@ -109,6 +109,8 @@
     <ClCompile Include="ProjectTests.cpp" />
     <ClCompile Include="..\AstroStudio\Project.cpp" />
     <ClCompile Include="..\AstroStudio\ChartFile.cpp" />
+    <ClCompile Include="..\AstroStudio\ExportJob.cpp" />
+    <ClCompile Include="ExportJobTests.cpp" />
     <ClCompile Include="..\AstroStudio\Helpers.cpp" />
     <ClCompile Include="..\AstroStudio\StringHelper.cpp" />
     <ClCompile Include="..\AstroStudio\TimeControls.cpp" />

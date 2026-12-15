@@ -123,6 +123,15 @@
     <ClCompile Include="Printing.cpp">
       <Filter>Views</Filter>
     </ClCompile>
+    <ClCompile Include="ChartExport.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="CommandLine.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ExportJob.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Project.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -328,6 +337,15 @@
     </ClInclude>
     <ClInclude Include="Printing.h">
       <Filter>Views</Filter>
+    </ClInclude>
+    <ClInclude Include="ChartExport.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="CommandLine.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ExportJob.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Project.h">
       <Filter>Header Files</Filter>

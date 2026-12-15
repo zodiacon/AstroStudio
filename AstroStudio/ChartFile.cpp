@@ -305,7 +305,7 @@ namespace {
 		WriteLocation(ini, section(L"Location"), info);
 	}
 
-	bool ReadChart(Reader const& r, std::wstring const& prefix, ChartData& chart) {
+	bool ReadChart(Reader const& r, std::wstring const& prefix, ChartData& chart, bool requireVersion = true) {
 		auto const& ini = r.Ini;
 		auto section = [&](PCWSTR name) { return prefix + name; };
 		auto chartSection = section(L"Chart"), personSection = section(L"Person"), locationSection = section(L"Location");
@@ -314,6 +314,10 @@ namespace {
 		// [Chart]
 		//
 		auto version = ini.GetInt(chartSection, L"Version");
+		if (!version && ini.Has(chartSection, L"Version"))
+			return r.Problem(chartSection, L"Version", L"must be a whole number");
+		if (!version && !requireVersion)
+			version = CurrentVersion;		// (the chart sections of an export settings file, which need not say)
 		if (!version) {
 			r.Error = prefix.empty() ? L"this is not a chart file (there is no [Chart] Version)" : L"[" + chartSection + L"] Version is missing";
 			return false;
@@ -636,6 +640,11 @@ bool ChartFile::LoadFile(PCWSTR path, Loaded& loaded, std::wstring& error) {
 	loaded.Recipe = std::move(recipe);
 	loaded.Unlinked = std::move(unlinked);
 	return true;
+}
+
+bool ChartFile::ReadSections(IniDocument const& ini, std::wstring const& prefix, ChartData& chart, std::wstring& error, bool requireVersion) {
+	Reader r{ ini, error };
+	return ReadChart(r, prefix, chart, requireVersion);
 }
 
 bool ChartFile::Load(PCWSTR path, ChartData& chart, std::wstring& error) {

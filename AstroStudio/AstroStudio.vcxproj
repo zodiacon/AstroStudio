@@ -122,6 +122,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AboutDlg.cpp" />
+    <ClCompile Include="ChartExport.cpp" />
+    <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="ExportJob.cpp" />
     <ClCompile Include="AspectGridDrawing.cpp" />
     <ClCompile Include="AspectGridWnd.cpp" />
     <ClCompile Include="AspectListView.cpp" />
@@ -182,6 +185,9 @@
     <ClCompile Include="WinHttp.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ChartExport.h" />
+    <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="ExportJob.h" />
     <ClInclude Include="AboutDlg.h" />
     <ClInclude Include="AspectGridDrawing.h" />
     <ClInclude Include="AspectGridWnd.h" />

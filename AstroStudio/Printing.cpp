@@ -3,6 +3,9 @@
 #include "AppSettings.h"
 #include <WTLHelper.h>
 #include <commdlg.h>
+#include <winspool.h>
+
+#pragma comment(lib, "winspool.lib")
 #include <algorithm>
 #include <cmath>
 
@@ -697,6 +700,110 @@ namespace Printing {
 		::DeleteDC(dc);
 		if (!printed)
 			AtlMessageBox(owner, L"The document could not be printed.", L"Astro Studio", MB_ICONWARNING);
+		return printed;
+	}
+
+	namespace {
+		std::wstring SystemMessage(DWORD code) {
+			wchar_t text[256]{};
+			if (!::FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, text, _countof(text), nullptr))
+				swprintf_s(text, L"error %u", code);
+			std::wstring result(text);
+			while (!result.empty() && (result.back() == L'\r' || result.back() == L'\n' || result.back() == L' ' || result.back() == L'.'))
+				result.pop_back();
+			return result;
+		}
+	}
+
+	bool PrintToFile(Document& document, PCWSTR printer, PCWSTR output, std::wstring& error) {
+		std::wstring name = printer && *printer ? printer : L"Microsoft Print to PDF";
+		HANDLE handle = nullptr;
+		if (!::OpenPrinter(name.data(), &handle, nullptr)) {
+			error = L"there is no printer called \"" + name + L"\" (" + SystemMessage(::GetLastError()) + L")";
+			return false;
+		}
+
+		// the printer's own settings, with the document's orientation
+		std::vector<BYTE> modeBytes;
+		DEVMODE* mode = nullptr;
+		if (LONG size = ::DocumentProperties(nullptr, handle, name.data(), nullptr, nullptr, 0); size > 0) {
+			modeBytes.resize(size);
+			mode = reinterpret_cast<DEVMODE*>(modeBytes.data());
+			if (::DocumentProperties(nullptr, handle, name.data(), mode, nullptr, DM_OUT_BUFFER) != IDOK)
+				mode = nullptr;
+			else if ((mode->dmFields & DM_ORIENTATION) != 0) {
+				mode->dmOrientation = document.PreferLandscape() ? DMORIENT_LANDSCAPE : DMORIENT_PORTRAIT;
+				::DocumentProperties(nullptr, handle, name.data(), mode, mode, DM_IN_BUFFER | DM_OUT_BUFFER);
+			}
+		}
+
+		HDC dc = ::CreateDC(L"WINSPOOL", name.c_str(), nullptr, mode);
+		if (!dc) {
+			error = L"the printer \"" + name + L"\" could not be used (" + SystemMessage(::GetLastError()) + L")";
+			::ClosePrinter(handle);
+			return false;
+		}
+
+		auto sheet = PrinterPage(dc);
+		Page content = sheet;
+		content.Area.bottom = std::max<LONG>(content.Area.top, content.Area.bottom - sheet.Pt(20));
+		int count = std::max(1, document.PageCount(content));
+
+		// (a printer that makes files may not replace one that is there)
+		::DeleteFile(output);
+		CString title = document.Title();
+		DOCINFO info{ sizeof(info) };
+		info.lpszDocName = title;
+		info.lpszOutput = output;
+		bool printed = false;
+		int job = ::StartDoc(dc, &info);
+		if (job > 0) {
+			printed = true;
+			for (int page = 0; page < count && printed; page++) {
+				if (::StartPage(dc) <= 0) {
+					printed = false;
+					break;
+				}
+				::SetMapMode(dc, MM_TEXT);
+				DrawSheet(document, sheet, page, count);
+				printed = ::EndPage(dc) > 0;
+			}
+			if (printed)
+				printed = ::EndDoc(dc) > 0;
+			else
+				::AbortDoc(dc);
+		}
+		if (!printed)
+			error = L"the printer \"" + name + L"\" did not take the document (" + SystemMessage(::GetLastError()) + L")";
+		::DeleteDC(dc);
+
+		// the spooler writes the file after EndDoc: wait for the job to leave the queue (a minute at most)
+		if (printed) {
+			for (int i = 0; i < 600; i++) {
+				DWORD needed = 0;
+				::GetJob(handle, job, 1, nullptr, 0, &needed);
+				if (::GetLastError() == ERROR_INVALID_PARAMETER || needed == 0)
+					break;		// (the job is gone: done)
+				std::vector<BYTE> buffer(needed);
+				if (!::GetJob(handle, job, 1, buffer.data(), needed, &needed))
+					break;
+				auto status = reinterpret_cast<JOB_INFO_1*>(buffer.data())->Status;
+				if (status & (JOB_STATUS_ERROR | JOB_STATUS_OFFLINE | JOB_STATUS_PAPEROUT | JOB_STATUS_USER_INTERVENTION)) {
+					error = L"the printer \"" + name + L"\" reported a problem with the document";
+					printed = false;
+					break;
+				}
+				if (status & (JOB_STATUS_PRINTED | JOB_STATUS_COMPLETE))
+					break;
+				::Sleep(100);
+			}
+			if (printed && ::GetFileAttributes(output) == INVALID_FILE_ATTRIBUTES) {
+				// (a printer that doesn't make files prints on paper; one that does should have made it by now)
+				for (int i = 0; i < 50 && ::GetFileAttributes(output) == INVALID_FILE_ATTRIBUTES; i++)
+					::Sleep(100);
+			}
+		}
+		::ClosePrinter(handle);
 		return printed;
 	}
 

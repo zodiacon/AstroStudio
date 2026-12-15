@@ -51,7 +51,7 @@ struct Helpers abstract final {
 		int Rows{ 0 };
 		std::function<CString(int row, int column)> Cell;
 	};
-	// the headers and the given rows (all of them if none are given), as tab-separated text or as CSV with quoted cells
+	// the headers and the given rows (only those: none gives the headers alone), as tab-separated text or as CSV with quoted cells
 	static CString TableText(TableSource const& table, std::vector<int> const& rows, bool csv);
 	// puts the selected rows of a list view (whose row numbers are the table's) on the clipboard as tab-separated text; false, having
 	// done nothing, if no row is selected

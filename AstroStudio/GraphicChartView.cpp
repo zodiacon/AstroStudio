@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "GraphicChartView.h"
 #include "Helpers.h"
-#include "ChartColors.h"
+#include "ChartExport.h"
 #include "DerivedCharts.h"
 #include <DarkMode/DarkModeSubclass.h>
 #include <numbers>
@@ -78,13 +78,7 @@ LRESULT CGraphicChartView::OnThemeChanged(UINT, WPARAM, LPARAM, BOOL& handled) {
 
 void CGraphicChartView::ApplyState(bool forPaper) {
 	// the pictures (Export, Copy) follow the mode as well: they are what is on the screen
-	bool dark = WTLHelper::IsDarkMode() && !forPaper;
-	auto params = dark ? ChartDrawingParameters::Dark() : ChartDrawingParameters();
-	params.Wheel = WheelOptions::Current();
-	ChartColors::Current().Apply(params, dark);
-	if (forPaper)
-		params.BackColor = D2D1::ColorF(D2D1::ColorF::White);
-	m_Drawing.DrawingParameters(params);
+	m_Drawing.DrawingParameters(ChartExport::WheelParameters(WTLHelper::IsDarkMode(), forPaper));
 	m_Drawing.Rotation(m_Rotation).Highlight(m_Selected);
 	m_Drawing.HighlightGroup(forPaper ? std::vector<Planet>() : m_Group);		// (a group picked in a list is for the screen, not for paper)
 	m_Drawing.Overlay(m_Overlay);

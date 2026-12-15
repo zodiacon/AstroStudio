@@ -11,6 +11,7 @@
 #include "AspectOptions.h"
 #include "Printing.h"
 #include "ChartImage.h"
+#include "ChartExport.h"
 #include "StringHelper.h"
 #include "DerivedCharts.h"
 #include <filesystem>
@@ -1284,29 +1285,7 @@ LRESULT CChartView::OnPrint(WORD, WORD id, HWND, BOOL&) {
 
 std::vector<CString> CChartView::DescriptionLines(bool withOverlay) const {
 	// what the chart is: the moment (as the chart's own zone shows it), the place, the houses
-	std::vector<CString> lines;
-	auto& info = m_Data.Info();
-	int offset = info.TimeZone.OffsetUT;
-	auto local = TimeZones::UtToLocal(info.Time, info.TimeZone, &offset);
-	CString line;
-	line.Format(L"%04ld/%02ld/%02ld  %02ld:%02ld:%02ld  (UTC%s)", local.Year, local.Month, local.Day, local.Hour, local.Minute, local.Second,
-		(PCWSTR)TimeZones::FormatOffset(offset));
-	lines.push_back(line);
-	CString place;
-	for (auto const* part : { &info.City, &info.State, &info.Country })
-		if (!part->empty())
-			place += (place.IsEmpty() ? L"" : L", ") + CString(part->c_str());
-	line.Format(L"%s%s%.4f%c%c  %.4f%c%c", (PCWSTR)place, place.IsEmpty() ? L"" : L"   ", std::fabs(info.Latitude), 0xb0, info.Latitude >= 0 ? L'N' : L'S',
-		std::fabs(info.Longitude), 0xb0, info.Longitude >= 0 ? L'E' : L'W');
-	lines.push_back(line);
-	line.Format(L"House system: %s", StringHelper::HouseSystemToString(m_Data.GetHouseSystem()));
-	if (m_Data.Harmonic() > 1)
-		line.AppendFormat(L"   Harmonic: %d", m_Data.Harmonic());
-	line.AppendFormat(L"   Zodiac: %s", (PCWSTR)Helpers::ZodiacText(m_Zodiac));
-	lines.push_back(line);
-	if (withOverlay && m_Overlay)
-		lines.push_back(CString(m_Overlay->Caption.c_str()));
-	return lines;
+	return ChartExport::DescriptionLines(m_Data, m_Zodiac, withOverlay && m_Overlay ? m_Overlay->Caption.c_str() : nullptr);
 }
 
 bool CChartView::AnalysisTabActive() {
@@ -1334,28 +1313,8 @@ std::unique_ptr<Printing::Document> CChartView::MakePrintDocument() {
 	if (auto image = m_ChartDrawing.RenderImage(2400, true))
 		sheet.Wheel = ChartImage::ToDib(image);
 
-	std::vector<std::vector<CString>> planets;
-	for (auto const& planet : m_Data.AllPlanets()) {
-		CString position = Helpers::FormatLongitude(planet.Longitude, FormatOptions::ShowSeconds | FormatOptions::ShowDegreeGlyph);
-		// (the retrograde mark is part of the text)
-		CString speed, house;
-		speed.Format(L"%.4f", planet.Speed);
-		if (int h = DerivedCharts::HouseOf(m_Data.Houses(), planet.Longitude); h > 0)
-			house.Format(L"%d", h);
-		planets.push_back({ CString(Helpers::GetPlanetName(planet.Planet)), position, speed, house });
-	}
-	sheet.Planets = Printing::TableFromRows({ L"Planet", L"Position", L"Speed", L"House" }, std::move(planets));
-
-	std::vector<std::vector<CString>> houses;
-	auto cusp = [](AstroPoint const& value) { return Helpers::FormatLongitude(value, FormatOptions::ShowDegreeGlyph); };
-	for (int i = 0; i < 12; i++) {
-		CString number;
-		number.Format(L"%d", i + 1);
-		houses.push_back({ number, cusp(m_Data.Houses().Cusps[i]) });
-	}
-	houses.push_back({ L"Asc", cusp(m_Data.Houses().Asc) });
-	houses.push_back({ L"MC", cusp(m_Data.Houses().MC) });
-	sheet.Houses = Printing::TableFromRows({ L"House", L"Cusp" }, std::move(houses));
+	sheet.Planets = ChartExport::PlanetsTable(m_Data);
+	sheet.Houses = ChartExport::HousesTable(m_Data);
 
 	// on a tab with a list, the list follows on the pages after
 	if (auto tab = ActiveListTab()) {
