@@ -472,6 +472,14 @@ void CEphemerisView::UpdateNowStrip() {
 			if (minutes >= 1440)
 				days.Format(L"%dd ", minutes / 1440);
 			note.Format(L"| VOC %s in %s%02d:%02d", isVoid ? L"ending" : L"starting", (PCWSTR)days, minutes % 1440 / 60, minutes % 60);
+			// and when, in local time like the label: the time alone if it is today, otherwise the date too
+			auto at = ToLocal(isVoid ? period.End : period.Start);
+			CString when;
+			if (at.Year() == local.wYear && at.Month() == local.wMonth && at.Day() == local.wDay)
+				when.Format(L" at %02d:%02d", at.Hour(), at.Minute());
+			else
+				when.Format(L" at %04d/%02d/%02d %02d:%02d", at.Year(), at.Month(), at.Day(), at.Hour(), at.Minute());
+			note += when;
 			break;
 		}
 	}
