@@ -4,11 +4,12 @@
 #include "WinHttp.h"
 #include "Json.h"
 #include "StringHelper.h"
-#include <atlcomcli.h>
-#include <LocationApi.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Devices.Geolocation.h>
 
 #pragma comment(lib, "wininet")
 #pragma comment(lib, "uuid")
+#pragma comment(lib, "windowsapp")
 
 std::string NetworkHelper::GetExternalIP() {
 	std::string result;
@@ -83,46 +84,51 @@ bool NetworkHelper::FillInfoFromLocal(ChartInfo& info) {
 	return false;
 }
 
-bool NetworkHelper::FillInfoFromGPS(ChartInfo& info, HWND hParent, DWORD timeoutMs) {
-	CComPtr<ILocation> location;
-	if (FAILED(location.CoCreateInstance(__uuidof(Location))))
+bool NetworkHelper::FillInfoFromGPS(ChartInfo& info, DWORD timeoutMs) {
+	// Windows.Devices.Geolocation (the Location API of LocationApi.h is deprecated). Its blocking waits are not
+	// allowed in a single-threaded apartment, so this runs on a worker thread (BeginHere uses the thread pool)
+	// that is in the multithreaded apartment while it does.
+	auto hr = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	if (FAILED(hr))		// RPC_E_CHANGED_MODE: an STA thread, which must not block on these calls
 		return false;
+	struct ComUninit { ~ComUninit() { ::CoUninitialize(); } } uninit;
 
-	IID reportTypes[] = { __uuidof(ILatLongReport) };
-	if (FAILED(location->RequestPermissions(hParent, reportTypes, _countof(reportTypes), TRUE)))
+	try {
+		using namespace winrt::Windows::Foundation;
+		using namespace winrt::Windows::Devices::Geolocation;
+
+		// Whether desktop apps may use the location is up to Settings > Privacy & security > Location; Windows
+		// may ask the user here, so this waits longer than for the position itself.
+		auto access = Geolocator::RequestAccessAsync();
+		if (access.wait_for(std::chrono::seconds(60)) != AsyncStatus::Completed) {
+			access.Cancel();
+			return false;
+		}
+		if (access.GetResults() != GeolocationAccessStatus::Allowed)
+			return false;
+
+		Geolocator locator;
+		locator.DesiredAccuracy(PositionAccuracy::Default);
+		auto op = locator.GetGeopositionAsync();
+		if (op.wait_for(std::chrono::milliseconds(timeoutMs)) != AsyncStatus::Completed) {
+			op.Cancel();
+			return false;
+		}
+		auto point = op.GetResults().Coordinate().Point();
+		auto pos = point.Position();
+		info.Latitude = pos.Latitude;
+		info.Longitude = pos.Longitude;
+		if (point.AltitudeReferenceSystem() != AltitudeReferenceSystem::Unspecified)
+			info.Elevation = pos.Altitude;
+		return true;
+	}
+	catch (winrt::hresult_error const&) {
 		return false;
-
-	location->SetReportInterval(__uuidof(ILatLongReport), 1000);
-
-	CComPtr<ILocationReport> report;
-	auto start = ::GetTickCount64();
-	do {
-		if (SUCCEEDED(location->GetReport(__uuidof(ILatLongReport), &report)) && report)
-			break;
-		::Sleep(250);
-	} while (::GetTickCount64() - start < timeoutMs);
-
-	if (!report)
-		return false;
-
-	CComQIPtr<ILatLongReport> latLong(report);
-	if (!latLong)
-		return false;
-
-	DOUBLE lat, lon, alt;
-	if (FAILED(latLong->GetLatitude(&lat)) || FAILED(latLong->GetLongitude(&lon)))
-		return false;
-
-	info.Latitude = lat;
-	info.Longitude = lon;
-	if (SUCCEEDED(latLong->GetAltitude(&alt)))
-		info.Elevation = alt;
-
-	return true;
+	}
 }
 
 bool NetworkHelper::FillInfoFromCurrentLocation(ChartInfo& info, HWND hParent, DWORD gpsTimeoutMs) {
-	if (FillInfoFromGPS(info, hParent, gpsTimeoutMs)) {
+	if (FillInfoFromGPS(info, gpsTimeoutMs)) {
 		info.City = L"GPS location";
 		info.State.clear();
 		info.Country.clear();

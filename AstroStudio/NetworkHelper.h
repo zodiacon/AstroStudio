@@ -20,6 +20,6 @@ struct NetworkHelper abstract final {
 	static bool FillInfoFromCurrentLocation(ChartInfo& info, HWND hParent = nullptr, DWORD gpsTimeoutMs = 5000);
 
 private:
-	static bool FillInfoFromGPS(ChartInfo& info, HWND hParent, DWORD timeoutMs);
+	static bool FillInfoFromGPS(ChartInfo& info, DWORD timeoutMs);
 };
 
