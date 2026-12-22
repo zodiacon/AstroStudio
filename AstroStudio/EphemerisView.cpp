@@ -447,6 +447,9 @@ void CEphemerisView::UpdateNowStrip() {
 		offset < 0 ? L'-' : L'+', abs(offset) / 60, abs(offset) % 60);
 	CString text;
 	for (auto p : m_Planets) {
+		// only the planets proper (Sun to Pluto); the nodes, Lilith, Chiron and the asteroids stay in the list's columns
+		if (p > Planet::Pluto)
+			continue;
 		auto pos = m_Calc.CalcPlanet(p, now);
 		pos.Longitude.Flags |= (pos.Speed < 0 ? AstroPointFlags::Retro : AstroPointFlags::None);
 		if (!text.IsEmpty())
